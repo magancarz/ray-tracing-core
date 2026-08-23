@@ -72,6 +72,13 @@ pub proc Scheduler {
   }
 }
 
+const TEST_INSTRUCTIONS = isa::Instruction[4]:[
+    isa::Instruction{op_code: isa::OpCode::LOAD, arg0: 0, arg1: 0x0, arg2:0},
+    isa::Instruction{op_code: isa::OpCode::LOAD, arg0: 1, arg1: 0x4, arg2:0},
+    isa::Instruction{op_code: isa::OpCode::ADD, arg0: 2, arg1: 0, arg2:1},
+    isa::Instruction{op_code: isa::OpCode::STORE, arg0: 0x8, arg1: 2, arg2:0},
+];
+
 #[test_proc]
 proc SchedulerTest {
   dispatch_s: chan<common::SchedulerDispatch> out;
@@ -99,7 +106,7 @@ proc SchedulerTest {
   init {  }
 
   next(state: ()) {
-    const PROGRAM_SIZE = common::MemorySize:8;
+    const PROGRAM_SIZE = common::MemorySize:4;
     let dispatch = common::SchedulerDispatch {
         program_code: common::MemoryAddress:0x0,
         program_size: PROGRAM_SIZE,
@@ -111,9 +118,11 @@ proc SchedulerTest {
         trace_fmt!("[SchedulerTest] Received ram_rd_req: {:#x}", ram_rd_req);
         let tok = send(
             tok, ram_rd_resp_s,
-            common::RamReadResponse{data: idx as common::MemoryData});
+            common::RamReadResponse{
+                data: isa::encodeInstruction(TEST_INSTRUCTIONS[idx])
+                          as common::MemoryData});
         let (tok, instr) = recv(tok, instr_r);
-        assert_eq(instr, isa::decodeInstruction(idx));
+        assert_eq(instr, TEST_INSTRUCTIONS[idx]);
         trace_fmt!("[SchedulerTest] Received instruction: {:#x}", instr);
         tok
     }(tok);
