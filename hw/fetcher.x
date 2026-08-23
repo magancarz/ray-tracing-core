@@ -19,22 +19,113 @@
 // SOFTWARE.
 
 import common;
+import isa;
+import xls.examples.ram;
 
-pub proc ProgramCounter {
-  dispatch_data_r: chan<common::SchedulerDispatch> in;
-  all_finished_s: chan<()> out;
+struct FetcherState {
+  current_address: common::MemoryAddress,
+  remaining: common::MemorySize,
+}
 
-  config(dispatch_data_r: chan<common::ComputeCoreDispatch> in,
-         all_finished_s: chan<()> out) {
-    (dispatch_data_r, all_finished_s)
+pub proc Fetcher {
+  dispatch_r: chan<common::FetcherDispatch> in;
+  ram_rd_req_s: chan<common::RamReadRequest> out;
+  ram_rd_resp_r: chan<common::RamReadResponse> in;
+  instr_s: chan<isa::Instruction> out;
+
+  config(dispatch_r: chan<common::FetcherDispatch> in,
+         ram_rd_req_s: chan<common::RamReadRequest> out,
+         ram_rd_resp_r: chan<common::RamReadResponse> in,
+         instr_s: chan<isa::Instruction> out) {
+    (dispatch_r, ram_rd_req_s, ram_rd_resp_r, instr_s)
   }
 
-  init { ComputeCoreState::IDLE }
+  init { zero!<FetcherState>() }
 
-  next(state: ComputeCoreState) {
-    let (tok, dispatch_data, valid) = recv_if(
-        join(), execution_data_r, state == ComputeCoreState::IDLE,
-        zero!<common::ComputeCoreDispatch>());
-    state = ComputeCoreState::EXECUTE;
+  next(state: FetcherState) {
+    let (state, tok) = if state.remaining == 0 {
+      let (tok, dispatch) = recv(join(), dispatch_r);
+      trace_fmt!("[Fetcher] Received dispatch: {:#x}", dispatch);
+      (
+          FetcherState {
+              current_address: dispatch.program_code,
+              remaining: dispatch.program_size,
+          },
+          tok
+      )
+    } else {
+      (state, join())
+    };
+    
+    let ram_rd_req =
+        ram::ReadWordReq<common::MemoryWordSize, common::MemoryAddressWidth>(
+            state.current_address);
+    let tok = send(tok, ram_rd_req_s, ram_rd_req);
+    let (tok, ram_rd_resp) = recv(tok, ram_rd_resp_r);
+    trace_fmt!("[Fetcher] Received ram_rd_resp: {:#x}", ram_rd_resp);
+    let instruction = isa::decodeInstruction(ram_rd_resp.data as u32);
+    send(tok, instr_s, instruction);
+    FetcherState {
+        current_address: state.current_address + common::MemoryWordSize,
+        remaining: state.remaining - 1,
+    }
+  }
+}
+
+const TEST_INSTRUCTIONS = isa::Instruction[4]:[
+    isa::Instruction{op_code: isa::OpCode::LOAD, arg0: 0, arg1: 0x0, arg2:0},
+    isa::Instruction{op_code: isa::OpCode::LOAD, arg0: 1, arg1: 0x4, arg2:0},
+    isa::Instruction{op_code: isa::OpCode::ADD, arg0: 2, arg1: 0, arg2:1},
+    isa::Instruction{op_code: isa::OpCode::STORE, arg0: 0x8, arg1: 2, arg2:0},
+];
+
+#[test_proc]
+proc FetcherTest {
+  dispatch_s: chan<common::FetcherDispatch> out;
+  ram_rd_req_r: chan<common::RamReadRequest> in;
+  ram_rd_resp_s: chan<common::RamReadResponse> out;
+  instr_r: chan<isa::Instruction> in;
+
+  terminator: chan<bool> out;
+
+  config(terminator: chan<bool> out) {
+    let (dispatch_s, dispatch_r) = chan<common::FetcherDispatch>("dispatch");
+
+    let (ram_rd_req_s, ram_rd_req_r) =
+        chan<common::RamReadRequest>("ram_rd_req");
+    let (ram_rd_resp_s, ram_rd_resp_r) =
+        chan<common::RamReadResponse>("ram_rd_resp");
+
+    let (instr_s, instr_r) = chan<isa::Instruction>("instruction");
+
+    spawn Fetcher(dispatch_r, ram_rd_req_s, ram_rd_resp_r, instr_s);
+
+    (dispatch_s, ram_rd_req_r, ram_rd_resp_s, instr_r, terminator)
+  }
+
+  init {  }
+
+  next(state: ()) {
+    const PROGRAM_SIZE = common::MemorySize:4;
+    let dispatch = common::FetcherDispatch {
+        program_code: common::MemoryAddress:0x0,
+        program_size: PROGRAM_SIZE,
+    };
+    let tok = send(join(), dispatch_s, dispatch);
+    const for (idx, tok) :
+        (common::MemorySize, token) in common::MemorySize:0..PROGRAM_SIZE {
+        let (tok, ram_rd_req) = recv(tok, ram_rd_req_r);
+        trace_fmt!("[FetcherTest] Received ram_rd_req: {:#x}", ram_rd_req);
+        let tok = send(
+            tok, ram_rd_resp_s,
+            common::RamReadResponse{
+                data: isa::encodeInstruction(TEST_INSTRUCTIONS[idx])
+                          as common::MemoryData});
+        let (tok, instr) = recv(tok, instr_r);
+        assert_eq(instr, TEST_INSTRUCTIONS[idx]);
+        trace_fmt!("[FetcherTest] Received instruction: {:#x}", instr);
+        tok
+    }(tok);
+    send(tok, terminator, true);
   }
 }

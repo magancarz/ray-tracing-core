@@ -61,7 +61,7 @@ pub struct ComputeCoreDispatch {
   program_size: MemorySize,
 }
 
-pub struct SchedulerDispatch {
+pub struct FetcherDispatch {
   program_code: MemoryAddress,
   program_size: MemorySize,
 }
