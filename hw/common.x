@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+import isa;
 import xls.examples.ram;
 
 pub struct Dimensions {
@@ -64,5 +65,3 @@ pub struct SchedulerDispatch {
   program_code: MemoryAddress,
   program_size: MemorySize,
 }
-
-pub type Instruction = u32;

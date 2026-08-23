@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 import common;
+import isa;
 import xls.examples.ram;
 
 struct SchedulerState {
@@ -30,12 +31,12 @@ pub proc Scheduler {
   dispatch_r: chan<common::SchedulerDispatch> in;
   ram_rd_req_s: chan<common::RamReadRequest> out;
   ram_rd_resp_r: chan<common::RamReadResponse> in;
-  instr_s: chan<common::Instruction> out;
+  instr_s: chan<isa::Instruction> out;
 
   config(dispatch_r: chan<common::SchedulerDispatch> in,
          ram_rd_req_s: chan<common::RamReadRequest> out,
          ram_rd_resp_r: chan<common::RamReadResponse> in,
-         instr_s: chan<common::Instruction> out) {
+         instr_s: chan<isa::Instruction> out) {
     (dispatch_r, ram_rd_req_s, ram_rd_resp_r, instr_s)
   }
 
@@ -62,7 +63,7 @@ pub proc Scheduler {
     let tok = send(tok, ram_rd_req_s, ram_rd_req);
     let (tok, ram_rd_resp) = recv(tok, ram_rd_resp_r);
     trace_fmt!("[Scheduler] Received ram_rd_resp: {:#x}", ram_rd_resp);
-    let instruction = ram_rd_resp.data as common::Instruction;
+    let instruction = isa::decodeInstruction(ram_rd_resp.data as u32);
     send(tok, instr_s, instruction);
     SchedulerState {
         current_address: state.current_address + common::MemoryWordSize,
@@ -76,7 +77,7 @@ proc SchedulerTest {
   dispatch_s: chan<common::SchedulerDispatch> out;
   ram_rd_req_r: chan<common::RamReadRequest> in;
   ram_rd_resp_s: chan<common::RamReadResponse> out;
-  instr_r: chan<common::Instruction> in;
+  instr_r: chan<isa::Instruction> in;
 
   terminator: chan<bool> out;
 
@@ -88,7 +89,7 @@ proc SchedulerTest {
     let (ram_rd_resp_s, ram_rd_resp_r) =
         chan<common::RamReadResponse>("ram_rd_resp");
 
-    let (instr_s, instr_r) = chan<common::Instruction>("instruction");
+    let (instr_s, instr_r) = chan<isa::Instruction>("instruction");
 
     spawn Scheduler(dispatch_r, ram_rd_req_s, ram_rd_resp_r, instr_s);
 
@@ -112,7 +113,7 @@ proc SchedulerTest {
             tok, ram_rd_resp_s,
             common::RamReadResponse{data: idx as common::MemoryData});
         let (tok, instr) = recv(tok, instr_r);
-        assert_eq(instr, idx);
+        assert_eq(instr, isa::decodeInstruction(idx));
         trace_fmt!("[SchedulerTest] Received instruction: {:#x}", instr);
         tok
     }(tok);
