@@ -40,8 +40,6 @@ pub type RamWriteRequest = ram::WriteReq<MemoryAddressWidth, MemoryDataWidth,
                                          MemoryWordSize>;
 pub type RamWriteResponse = ram::WriteResp;
 
-pub const THREADS_PER_CORE = u32:32;
-
 pub struct ExecutionData {
   dimensions: Dimensions,
   program_code: MemoryAddress,
@@ -65,3 +63,6 @@ pub struct FetcherDispatch {
   program_code: MemoryAddress,
   program_size: MemorySize,
 }
+
+pub const InstructionBatchSize = u32:8;
+pub type InstructionBatch = isa::Instruction[InstructionBatchSize];

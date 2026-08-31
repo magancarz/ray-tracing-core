@@ -19,36 +19,76 @@
 // SOFTWARE.
 
 import common;
-import scheduler;
+import isa;
+import std;
+
+pub const THREADS_PER_CORE = u32:64;
+pub const REGISTERS_PER_THREAD = u32:32;
+pub type Register = u32;
+pub type RegisterFile = Register[REGISTERS_PER_THREAD][THREADS_PER_CORE];
 
 enum ComputeCoreState: u1 {
   IDLE = 0,
   EXECUTE = 1,
 }
 
+struct State {
+  register_file: RegisterFile,
+  instruction_batch: common::InstructionBatch,
+  program_counter: u32,
+}
+
 pub proc ComputeCore {
-  dispatch_data_r: chan<common::ComputeCoreDispatch> in;
-  all_finished_s: chan<()> out;
+  instr_batch_r: chan<common::InstructionBatch> in;
 
-  config(dispatch_data_r: chan<common::ComputeCoreDispatch> in,
-         all_finished_s: chan<()> out,
-         ram_rd_req_s: chan<common::RamReadRequest> out,
-         ram_rd_resp_r: chan<common::RamReadResponse> in,
-         ram_wr_req_s: chan<common::RamWriteRequest> out,
-         ram_wr_resp_r: chan<common::RamWriteResponse> in) {
-
-    let (scheduler_instruction_s, scheduler_instruction_r) =
-        chan<common::Instruction>("instruction");
-
-    (dispatch_data_r, all_finished_s)
+  config(instr_batch_r: chan<common::InstructionBatch> in) {
+    (instr_batch_r)
   }
 
-  init { ComputeCoreState::IDLE }
+  init { zero!<State>() }
 
-  next(state: ComputeCoreState) {
-    let (tok, dispatch_data) = recv_if(
-        join(), execution_data_r, state == ComputeCoreState::IDLE,
-        zero!<common::ComputeCoreDispatch>());
-    state = ComputeCoreState::EXECUTE;
+  next(state: State) {
+    let current_instr_idx = std::mod_pow2(state.program_counter,
+                                          common::InstructionBatchSize);
+    let (tok, instr_batch) = recv_if(
+        join(), instr_batch_r, current_instr_idx, state.instruction_batch);
+    const current_instr = instr_batch[current_instr_idx];
+    const for (thread_idx, _) in u32:0..THREADS_PER_CORE {
+      match current_instr {
+        ADD => {
+          update(state.register_file, thread_idx,
+                 update(state.register_file[thread_idx], current_instr.arg0,
+                        state.register_file[thread_idx][current_instr.arg1] +
+                        state.register_file[thread_idx][current_instr.arg2]));
+        },
+        SUB => {
+          update(state.register_file, thread_idx,
+                 update(state.register_file[thread_idx], current_instr.arg0,
+                        state.register_file[thread_idx][current_instr.arg1] -
+                        state.register_file[thread_idx][current_instr.arg2]));
+        },
+        MUL => {
+          update(state.register_file, thread_idx,
+                 update(state.register_file[thread_idx], current_instr.arg0,
+                        state.register_file[thread_idx][current_instr.arg1] *
+                        state.register_file[thread_idx][current_instr.arg2]));
+        },
+        DIV => {
+          update(state.register_file, thread_idx,
+                 update(state.register_file[thread_idx], current_instr.arg0,
+                        state.register_file[thread_idx][current_instr.arg1] /
+                        state.register_file[thread_idx][current_instr.arg2]));
+        },
+        LOAD => {},
+        STORE => {},
+        CONST => {}
+      };
+    } (());
+
+    State {
+      program_counter: state.program_counter + u32:1,
+      instruction_batch: instr_batch,
+      ..state
+    }
   }
 }

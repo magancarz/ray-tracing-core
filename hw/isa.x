@@ -18,34 +18,29 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-pub enum OpCode: u8 {
-  NOOP = 0,
-  ADD = 1,
-  SUB = 2,
-  MUL = 3,
-  DIV = 4,
-  LOAD = 5,
-  STORE = 6,
-  CONST = 7,
+pub enum OpCode : u8 {
+    NOOP = 0,
+    ADD = 1,
+    SUB = 2,
+    MUL = 3,
+    DIV = 4,
+    LOAD = 5,
+    STORE = 6,
+    CONST = 7,
 }
 
-pub struct Instruction {
-  op_code: OpCode,
-  arg0: u8,
-  arg1: u8,
-  arg2: u8,
-}
+pub struct Instruction { op_code: OpCode, arg0: u8, arg1: u8, arg2: u8 }
 
 pub fn encodeInstruction(instr: Instruction) -> u32 {
-  instr.op_code as u32 | (instr.arg0 as u32 << 8) |
-      (instr.arg1 as u32 << 16) | (instr.arg2 as u32 << 24)
+    instr.op_code as u32 | (instr.arg0 as u32 << 8) | (instr.arg1 as u32 << 16) |
+    (instr.arg2 as u32 << 24)
 }
 
 pub fn decodeInstruction(encoded: u32) -> Instruction {
-  Instruction {
-    op_code: ((encoded & u32:0xF) as u8) as OpCode,
-    arg0: ((encoded >> 8) & u32:0xFF) as u8,
-    arg1: ((encoded >> 16) & u32:0xFF) as u8,
-    arg2: ((encoded >> 24) & u32:0xFF) as u8,
-  }
+    Instruction {
+        op_code: ((encoded & u32:0xF) as u8) as OpCode,
+        arg0: ((encoded >> 8) & u32:0xFF) as u8,
+        arg1: ((encoded >> 16) & u32:0xFF) as u8,
+        arg2: ((encoded >> 24) & u32:0xFF) as u8,
+    }
 }
