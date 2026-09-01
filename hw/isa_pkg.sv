@@ -18,35 +18,25 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-import common_pkg::*;
-import isa_pkg::*;
+package isa_pkg;
 
-module lsu (
-    input wire clk,
-    input wire execute,
-    input isa_pkg::op_code_e instruction,
-    input wire [common_pkg::REG_WIDTH:0] memory_addr,
-    output wire [common_pkg::REG_WIDTH:0] memory_out,
-    output wire memory_ready
-);
+  typedef enum logic [7:0] {
+    NOOP = 0,
+    ADD = 1,  // reg[arg0] = reg[arg1] + reg[arg2]
+    SUB = 2,  // reg[arg0] = reg[arg1] - reg[arg2]
+    MUL = 3,  // reg[arg0] = reg[arg1] * reg[arg2]
+    DIV = 4,  // reg[arg0] = reg[arg1] / reg[arg2]
+    LOAD = 5,  // reg[arg1] = memory[arg0]
+    STORE = 6,  // memory[arg0] = reg[arg1]
+    LITERAL = 7,  // reg[arg0] = arg1
+    HALT = 8  // Stops the execution and returns.
+  } op_code_e;
 
-  reg [common_pkg::REG_WIDTH:0] exec_out;
-  assign memory_out = exec_out;
+  typedef struct packed {
+    op_code_e op_code;
+    logic [7:0] arg0;
+    logic [7:0] arg1;
+    logic [7:0] arg2;
+  } instruction_t;
 
-  always @(posedge clk) begin
-    if (execute) begin
-      case (instruction)
-        LOAD: begin
-          memory_out <= arg_in0 + arg_in1;
-        end
-        STORE: begin
-          memory_out <= arg_in0 - arg_in1;
-        end
-        default: begin
-          // Noop
-        end
-      endcase
-    end
-  end
-
-endmodule : alu
+endpackage : isa_pkg

@@ -1,0 +1,5 @@
+# Verilator
+obj_dir
+
+# Simulation
+*.vcd

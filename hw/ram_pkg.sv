@@ -18,8 +18,20 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-package memory_pkg;
+package ram_pkg
 
-  localparam int unsigned INSTRUCTION_BUFFER_SIZE = 32;
+import core_pkg::*;
 
-endpackage : common_pkg
+typedef struct {
+  logic valid;
+  logic write;
+  logic [RAM_ADDR_WIDTH-1:0] addr;
+  logic [RAM_DATA_WIDTH-1:0] wdata;
+} ram_req_t;
+
+typedef struct {
+  logic valid;
+  logic [RAM_DATA_WIDTH-1:0] rdata;
+} ram_resp_t;
+
+endpackage

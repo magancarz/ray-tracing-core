@@ -18,23 +18,14 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-proc Dispatcher {
-  dispatcher_data_r: chan<common::DispatcherData> in;
-  dispatcher_finished_s: chan<()> in;
+package core_pkg;
 
-  config(dispatcher_data_r: chan<common::DispatcherData> in,
-         dispatcher_finished_s: chan<()> in,
-         ram_rd_req_s: chan<common::RamReadRequest> out,
-         ram_rd_resp_r: chan<common::RamReadResponse> in,
-         ram_wr_req_s: chan<common::RamWriteRequest> out,
-         ram_wr_resp_r: chan<common::RamWriteResponse> in) {
-    (dispatcher_data_r, dispatcher_finished_s)
-  }
+  localparam int unsigned THREAD_GROUP_SIZE = 32;
+  localparam int unsigned REG_WIDTH = 32;
+  localparam int unsigned REGS_PER_PAGE = 32;
 
-  init {  }
+  localparam int unsigned RAM_ADDR_WIDTH = 32;
+  localparam int unsigned RAM_DATA_WIDTH = 8;
+  localparam int unsigned RAM_NUM_PARTITIONS = 1;
 
-  next(state: ()) {
-    let (tok, execution_data) = recv(join(), execution_data_r);
-    
-  }
-}
+endpackage

@@ -18,35 +18,32 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-import common_pkg::*;
+import core_pkg::*;
 import isa_pkg::*;
 
 module alu (
-    input wire clk,
-    input wire execute,
-    input isa_pkg::op_code_e instruction,
-    input wire [common_pkg::REG_WIDTH:0] arg_in0,
-    input wire [common_pkg::REG_WIDTH:0] arg_in1,
-    output wire [common_pkg::REG_WIDTH:0] arg_out
+    input logic clk,
+    input logic execute,
+    input op_code_e instruction,
+    input logic [REG_WIDTH-1:0] arg_in0,
+    input logic [REG_WIDTH-1:0] arg_in1,
+    output logic [REG_WIDTH-1:0] arg_out
 );
 
-  reg [common_pkg::REG_WIDTH:0] exec_out;
-  assign arg_out = exec_out;
-
-  always @(posedge clk) begin
+  always_comb begin
     if (execute) begin
       case (instruction)
         ADD: begin
-          exec_out <= arg_in0 + arg_in1;
+          arg_out = arg_in0 + arg_in1;
         end
         SUB: begin
-          exec_out <= arg_in0 - arg_in1;
+          arg_out = arg_in0 - arg_in1;
         end
         MUL: begin
-          exec_out <= arg_in0 * arg_in1;
+          arg_out = arg_in0 * arg_in1;
         end
         DIV: begin
-          exec_out <= arg_in0 / arg_in1;
+          arg_out = arg_in0 / arg_in1;
         end
         default: begin
           // Noop
