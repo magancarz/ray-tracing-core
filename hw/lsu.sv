@@ -23,15 +23,15 @@ import isa_pkg::*;
 import ram_pkg::*;
 
 module lsu (
-    input wire clk,
-    input wire execute,
+    input logic clk,
+    input logic execute,
     output ram_req_t ram_req,
     input ram_resp_t ram_resp,
     input op_code_e instruction,
-    input wire [REG_WIDTH-1:0] memory_addr,
-    input wire [REG_WIDTH-1:0] memory_data,
-    output wire [REG_WIDTH-1:0] memory_out,
-    output wire memory_wait_ready
+    input logic [REG_WIDTH-1:0] memory_addr,
+    input logic [REG_WIDTH-1:0] memory_data,
+    output logic [REG_WIDTH-1:0] memory_out,
+    output logic memory_wait_ready
 );
 
   typedef enum logic {
@@ -39,26 +39,26 @@ module lsu (
     WAIT = 1
   } state_e;
 
-  reg state_e state = state_e::IDLE;
+  state_e state = IDLE;
 
-  reg [REG_WIDTH-1:0] exec_memory_out;
+  logic [REG_WIDTH-1:0] exec_memory_out;
   assign memory_out = exec_memory_out;
 
-  reg exec_memory_wait_ready;
+  logic exec_memory_wait_ready;
   assign memory_wait_ready = exec_memory_wait_ready;
 
-  reg op_code_e current_instruction;
-  reg ram_req_t current_ram_req;
+  op_code_e current_instruction;
+  ram_req_t current_ram_req;
 
   always @(posedge clk) begin
     current_ram_req.valid <= 0;
     exec_memory_wait_ready <= 0;
-    case state
+    case (state)
       IDLE: begin
         if (execute) begin
-          state <= state_e::WAIT;
+          state <= WAIT;
           current_instruction <= instruction;
-          case (instruction.op_code)
+          case (instruction)
             LOAD: begin
               current_ram_req.valid <= 1;
               current_ram_req.write <= 0;
@@ -68,7 +68,7 @@ module lsu (
               current_ram_req.valid <= 1;
               current_ram_req.write <= 1;
               current_ram_req.addr <= memory_addr;
-              current_ram_req.data <= memory_data;
+              current_ram_req.wdata <= memory_data;
             end
             default: begin
               // Noop
@@ -78,9 +78,9 @@ module lsu (
       end
       WAIT: begin
         if (ram_resp.valid) begin
-          state <= state_e::IDLE;
+          state <= IDLE;
           exec_memory_wait_ready <= 1;
-          case (current_instruction.op_code)
+          case (current_instruction)
             LOAD: begin
               exec_memory_out <= ram_resp.rdata;
             end

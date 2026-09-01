@@ -34,16 +34,16 @@ module alu (
     if (execute) begin
       case (instruction)
         ADD: begin
-          arg_out = arg_in0 + arg_in1;
+          arg_out <= arg_in0 + arg_in1;
         end
         SUB: begin
-          arg_out = arg_in0 - arg_in1;
+          arg_out <= arg_in0 - arg_in1;
         end
         MUL: begin
-          arg_out = arg_in0 * arg_in1;
+          arg_out <= arg_in0 * arg_in1;
         end
         DIV: begin
-          arg_out = arg_in0 / arg_in1;
+          arg_out <= arg_in0 / arg_in1;
         end
         default: begin
           // Noop

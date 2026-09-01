@@ -25,7 +25,7 @@ package core_pkg;
   localparam int unsigned REGS_PER_PAGE = 32;
 
   localparam int unsigned RAM_ADDR_WIDTH = 32;
-  localparam int unsigned RAM_DATA_WIDTH = 8;
+  localparam int unsigned RAM_DATA_WIDTH = 32;
   localparam int unsigned RAM_NUM_PARTITIONS = 1;
 
 endpackage

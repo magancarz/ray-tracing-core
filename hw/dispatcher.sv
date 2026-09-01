@@ -18,13 +18,16 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+import core_pkg::*;
 import isa_pkg::*;
-import memory_pkg::*;
 
-module dispatcher (
-    input wire clk,
-    input wire rst,
-    input wire start,
+module dispatcher #(
+    parameter unsigned INSTRUCTION_BUFFER_SIZE = 32
+) (
+    input logic clk,
+    input logic rst,
+    input logic start,
+    output logic finished,
     input instruction_t instruction_buffer [INSTRUCTION_BUFFER_SIZE],
     output ram_req_t ram_req,
     input ram_resp_t ram_resp
@@ -34,44 +37,47 @@ module dispatcher (
     IDLE = 0,
     FETCH = 1,
     EXECUTE = 2,
-    MEMORY_WAIT = 3,
+    MEMORY_WAIT = 3
   } state_e;
 
-  reg state_e state;
-  reg [31:0] program_counter;
-  reg instruction_t current_instruction;
-  reg execute;
+  state_e state;
+  logic [31:0] program_counter;
+  instruction_t current_instruction;
+  logic execute;
 
-  reg [REG_WIDTH-1:0] registers [REGS_PER_PAGE][THREAD_GROUP_SIZE];
+  logic [REG_WIDTH-1:0] registers [REGS_PER_PAGE][THREAD_GROUP_SIZE];
 
-  reg [REG_WIDTH-1:0] arg_in0 [THREAD_GROUP_SIZE];
-  reg [REG_WIDTH-1:0] arg_in1 [THREAD_GROUP_SIZE];
-  reg [REG_WIDTH-1:0] arg_out [THREAD_GROUP_SIZE];
+  logic [REG_WIDTH-1:0] arg_in0 [THREAD_GROUP_SIZE];
+  logic [REG_WIDTH-1:0] arg_in1 [THREAD_GROUP_SIZE];
+  logic [REG_WIDTH-1:0] arg_out [THREAD_GROUP_SIZE];
 
-  reg [REG_WIDTH-1:0] memory_addr [THREAD_GROUP_SIZE];
-  reg [REG_WIDTH-1:0] memory_data [THREAD_GROUP_SIZE];
-  reg [REG_WIDTH-1:0] memory_out [THREAD_GROUP_SIZE];
-  reg memory_wait_ready [THREAD_GROUP_SIZE];
+  logic [REG_WIDTH-1:0] memory_addr [THREAD_GROUP_SIZE];
+  logic [REG_WIDTH-1:0] memory_data [THREAD_GROUP_SIZE];
+  logic [REG_WIDTH-1:0] memory_out [THREAD_GROUP_SIZE];
+  logic memory_wait_ready [THREAD_GROUP_SIZE];
 
-  genvar i;
   generate
-    for (i = 0; i < THREAD_GROUP_SIZE; ++i) begin
+    for (genvar gen_i = 0; gen_i < THREAD_GROUP_SIZE; ++gen_i) begin : gen_alu
       alu alu (
           .clk (clk),
           .execute (execute),
-          .current_instruction (current_instruction),
-          .arg_in0 (arg_in0[i]),
-          .arg_in1 (arg_in1[i]),
-          .arg_out (arg_out[i])
+          .instruction (current_instruction.op_code),
+          .arg_in0 (arg_in0[gen_i]),
+          .arg_in1 (arg_in1[gen_i]),
+          .arg_out (arg_out[gen_i])
       );
+    end
+    for (genvar gen_i = 0; gen_i < THREAD_GROUP_SIZE; ++gen_i) begin : gen_lsu
       lsu lsu (
           .clk (clk),
           .execute (execute),
-          .instruction (current_instruction),
-          .memory_addr (memory_addr[i]),
-          .memory_data (memory_data[i]),
-          .memory_out (memory_out[i])
-          .memory_wait_ready (memory_wait_ready[i])
+          .ram_req (ram_req),
+          .ram_resp (ram_resp),
+          .instruction (current_instruction.op_code),
+          .memory_addr (memory_addr[gen_i]),
+          .memory_data (memory_data[gen_i]),
+          .memory_out (memory_out[gen_i]),
+          .memory_wait_ready (memory_wait_ready[gen_i])
       );
     end
   endgenerate
@@ -81,79 +87,79 @@ module dispatcher (
     execute <= 0;
 
     if (rst) begin
-      state <= state_e::IDLE;
+      state <= IDLE;
       program_counter <= 0;
+      finished <= 0;
     end else begin
-      case state
+      case (state)
         IDLE: begin
           if (start) begin
-            state <= state_e::FETCH;
+            state <= FETCH;
+            finished <= 0;
           end
         end
         FETCH: begin
-          state <= state_e::EXECUTE;
+          state <= EXECUTE;
           program_counter <= program_counter + 1;
           current_instruction <= instruction_buffer[program_counter];
         end
         EXECUTE: begin
-          case current_instruction.op_code
+          case (current_instruction.op_code)
             NOOP: begin
               // Do nothing
             end
             ADD, SUB, MUL, DIV: begin
-              state <= state_e::FETCH;
+              state <= FETCH;
               execute <= 1;
-              generate
-              for (i = 0; i < THREAD_GROUP_SIZE; ++i) begin
+              for (int i = 0; i < THREAD_GROUP_SIZE; ++i) begin
                 arg_in0[i] <= registers[i][current_instruction.arg1];
                 arg_in1[i] <= registers[i][current_instruction.arg2];
                 registers[i][current_instruction.arg0] <= arg_out[i];
               end
-              endgenerate
             end
             LOAD: begin
-              state <= state_e::MEMORY_WAIT;
+              state <= MEMORY_WAIT;
               execute <= 1;
-              generate
-              for (i = 0; i < THREAD_GROUP_SIZE; ++i) begin
+              for (int i = 0; i < THREAD_GROUP_SIZE; ++i) begin
                 memory_addr[i] <= current_instruction.arg0;
               end
-              endgenerate
             end
             STORE: begin
-              state <= state_e::MEMORY_WAIT;
+              state <= MEMORY_WAIT;
               execute <= 1;
-              generate
-              for (i = 0; i < THREAD_GROUP_SIZE; ++i) begin
+              for (int i = 0; i < THREAD_GROUP_SIZE; ++i) begin
                 memory_addr[i] <= current_instruction.arg0;
                 memory_data[i] <= registers[i][current_instruction.arg1];
               end
-              endgenerate
             end
             LITERAL: begin
-              state <= state_e::FETCH;
-              registers[i][current_instruction.arg0] <= current_instruction.arg1;
+              state <= FETCH;
+              for (int i = 0; i < THREAD_GROUP_SIZE; ++i) begin
+                registers[i][current_instruction.arg0] <= current_instruction.arg1;
+              end
             end
             HALT: begin
-              state <= state_e::IDLE;
+              state <= IDLE;
               program_counter <= 0;
+              finished <= 1;
+            end
+            default: begin
+              // Noop
             end
           endcase
         end
         MEMORY_WAIT: begin
-          if (memory_wait_ready) begin
-            state <= state_e::FETCH;
-            generate
-            if (current_instruction.op_code == op_code_e::LOAD) begin
-              for (i = 0; i < THREAD_GROUP_SIZE; ++i) begin
+          if (memory_wait_ready.and()) begin
+            state <= FETCH;
+            if (current_instruction.op_code == LOAD) begin
+              for (int i = 0; i < THREAD_GROUP_SIZE; ++i) begin
                 registers[i][current_instruction.arg1] <= memory_out[i];
               end
             end
-            endgenerate
           end
         end
       endcase
     end
   end
 
-endmodule : alu
+endmodule
