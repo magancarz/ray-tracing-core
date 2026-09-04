@@ -3,3 +3,7 @@ obj_dir
 
 # Simulation
 *.vcd
+
+# Bazel
+/bazel-*
+MODULE.bazel.lock

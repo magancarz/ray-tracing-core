@@ -1,0 +1,14 @@
+# Fail tests with a readable log instead of just a status line.
+test --test_output=errors
+test --test_summary=terse
+
+# Keep action environments predictable; the Verilator rules set their own PATH.
+build --incompatible_strict_action_env
+
+# Verilator's generated build shells out to g++/make/perl/python3 from the host.
+# The default linux sandbox exposes /usr/bin read-only, which is enough. If your
+# toolchain lives elsewhere, uncomment:
+# build --spawn_strategy=local
+
+# Convenience: `bazel test //...` runs every testbench.
+test:sim --build_tests_only

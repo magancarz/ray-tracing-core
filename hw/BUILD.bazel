@@ -1,0 +1,67 @@
+load("//bazel/verilator:defs.bzl", "sv_library", "verilator_lint")
+
+package(default_visibility = ["//visibility:public"])
+
+sv_library(
+    name = "core_pkg",
+    srcs = ["core_pkg.sv"],
+)
+
+sv_library(
+    name = "isa_pkg",
+    srcs = ["isa_pkg.sv"],
+)
+
+sv_library(
+    name = "ram_pkg",
+    srcs = ["ram_pkg.sv"],
+    deps = [":core_pkg"],
+)
+
+sv_library(
+    name = "alu",
+    srcs = ["alu.sv"],
+    deps = [
+        ":core_pkg",
+        ":isa_pkg",
+    ],
+)
+
+verilator_lint(
+    name = "alu_lint",
+    top = "alu",
+    deps = [":alu"],
+)
+
+sv_library(
+    name = "lsu",
+    srcs = ["lsu.sv"],
+    deps = [
+        ":core_pkg",
+        ":isa_pkg",
+        ":ram_pkg",
+    ],
+)
+
+verilator_lint(
+    name = "lsu_lint",
+    top = "lsu",
+    deps = [":lsu"],
+)
+
+sv_library(
+    name = "dispatcher",
+    srcs = ["dispatcher.sv"],
+    deps = [
+        ":alu",
+        ":core_pkg",
+        ":isa_pkg",
+        ":lsu",
+    ],
+)
+
+verilator_lint(
+    name = "dispatcher_lint",
+    top = "dispatcher",
+    deps = [":dispatcher"],
+)

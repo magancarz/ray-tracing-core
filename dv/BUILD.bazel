@@ -1,0 +1,25 @@
+load("//bazel/verilator:defs.bzl", "verilator_binary", "verilator_test")
+
+package(default_visibility = ["//visibility:public"])
+
+verilator_test(
+    name = "alu_tb",
+    size = "small",
+    timing = True,
+    trace = True,
+    top = "alu_tb",
+    srcs = ["alu_tb.sv"],
+    deps = [
+        "//hw:alu",
+        "//hw:core_pkg",
+        "//hw:isa_pkg",
+    ],
+)
+
+verilator_test(
+    name = "dispatcher_tb",
+    top = "dispatcher_tb",
+    srcs = ["dispatcher_tb.sv"],
+    deps = ["//hw:dispatcher"],
+    trace = True,
+)

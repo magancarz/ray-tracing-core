@@ -1,0 +1,9 @@
+module(
+    name = "gpu",
+    version = "0.0.1",
+)
+
+# Verilator is discovered on the host (via $VERILATOR_ROOT, or `verilator` on
+# PATH) and exposed as @verilator. No network access or registry deps needed.
+verilator = use_extension("//bazel/verilator:extensions.bzl", "verilator")
+use_repo(verilator, "verilator")
