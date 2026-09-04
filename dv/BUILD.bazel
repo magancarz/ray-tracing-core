@@ -20,6 +20,9 @@ verilator_test(
     name = "dispatcher_tb",
     top = "dispatcher_tb",
     srcs = ["dispatcher_tb.sv"],
-    deps = ["//hw:dispatcher"],
+    deps = [
+        "//hw:dispatcher",
+        "//hw:memory",
+    ],
     trace = True,
 )

@@ -20,77 +20,29 @@
 
 import core_pkg::*;
 import isa_pkg::*;
-import ram_pkg::*;
 
-module lsu (
-    input logic clk,
+// Decodes LOAD/STORE into a memory port. Purely combinational: it owns no
+// storage itself, so the actual `memory` module can be instantiated outside
+// of `dispatcher` and shared by whatever else needs to see it.
+module lsu #(
+    parameter int WORD_WIDTH = 32
+) (
     input logic execute,
-    output ram_req_t ram_req,
-    input ram_resp_t ram_resp,
     input op_code_e instruction,
-    input logic [REG_WIDTH-1:0] memory_addr,
-    input logic [REG_WIDTH-1:0] memory_data,
-    output logic [REG_WIDTH-1:0] memory_out,
-    output logic memory_wait_ready
+    input logic [WORD_WIDTH-1:0] memory_addr [THREAD_GROUP_SIZE],
+    input logic [WORD_WIDTH-1:0] store_data [THREAD_GROUP_SIZE],
+    output logic [WORD_WIDTH-1:0] load_data [THREAD_GROUP_SIZE],
+
+    // Memory port
+    output logic mem_valid,
+    output logic mem_write,
+    output logic [WORD_WIDTH-1:0] mem_addr [THREAD_GROUP_SIZE],
+    output logic [WORD_WIDTH-1:0] mem_wdata [THREAD_GROUP_SIZE],
+    input logic [WORD_WIDTH-1:0] mem_rdata [THREAD_GROUP_SIZE]
 );
-
-  typedef enum logic {
-    IDLE = 0,
-    WAIT = 1
-  } state_e;
-
-  state_e state = IDLE;
-
-  logic [REG_WIDTH-1:0] exec_memory_out;
-  assign memory_out = exec_memory_out;
-
-  logic exec_memory_wait_ready;
-  assign memory_wait_ready = exec_memory_wait_ready;
-
-  op_code_e current_instruction;
-  ram_req_t current_ram_req;
-
-  always @(posedge clk) begin
-    current_ram_req.valid <= 0;
-    exec_memory_wait_ready <= 0;
-    case (state)
-      IDLE: begin
-        if (execute) begin
-          state <= WAIT;
-          current_instruction <= instruction;
-          case (instruction)
-            LOAD: begin
-              current_ram_req.valid <= 1;
-              current_ram_req.write <= 0;
-              current_ram_req.addr <= memory_addr;
-            end
-            STORE: begin
-              current_ram_req.valid <= 1;
-              current_ram_req.write <= 1;
-              current_ram_req.addr <= memory_addr;
-              current_ram_req.wdata <= memory_data;
-            end
-            default: begin
-              // Noop
-            end
-          endcase
-        end
-      end
-      WAIT: begin
-        if (ram_resp.valid) begin
-          state <= IDLE;
-          exec_memory_wait_ready <= 1;
-          case (current_instruction)
-            LOAD: begin
-              exec_memory_out <= ram_resp.rdata;
-            end
-            default: begin
-              // Noop
-            end
-          endcase
-        end
-      end
-    endcase
-  end
-
+  assign mem_valid = execute && (instruction inside {LOAD, STORE, LOADR, STORER});
+  assign mem_write = instruction inside {STORE, STORER};
+  assign mem_addr = memory_addr;
+  assign mem_wdata = store_data;
+  assign load_data = mem_rdata;
 endmodule

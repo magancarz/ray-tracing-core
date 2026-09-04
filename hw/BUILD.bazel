@@ -39,7 +39,6 @@ sv_library(
     deps = [
         ":core_pkg",
         ":isa_pkg",
-        ":ram_pkg",
     ],
 )
 
@@ -47,6 +46,20 @@ verilator_lint(
     name = "lsu_lint",
     top = "lsu",
     deps = [":lsu"],
+)
+
+sv_library(
+    name = "memory",
+    srcs = ["memory.sv"],
+    deps = [
+        ":core_pkg",
+    ],
+)
+
+verilator_lint(
+    name = "memory_lint",
+    top = "memory",
+    deps = [":memory"],
 )
 
 sv_library(

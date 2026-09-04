@@ -20,7 +20,7 @@
 
 package isa_pkg;
 
-  typedef enum logic [7:0] {
+  typedef enum logic [31:0] {
     NOOP = 0,
     ADD = 1,  // reg[arg0] = reg[arg1] + reg[arg2]
     SUB = 2,  // reg[arg0] = reg[arg1] - reg[arg2]
@@ -29,14 +29,17 @@ package isa_pkg;
     LOAD = 5,  // reg[arg1] = memory[arg0]
     STORE = 6,  // memory[arg0] = reg[arg1]
     LITERAL = 7,  // reg[arg0] = arg1
-    HALT = 8  // Stops the execution and returns.
+    HALT = 8,  // Stops the execution and returns.
+    LANE_ID = 9,  // reg[arg0] = this lane's index (0..THREAD_GROUP_SIZE-1)
+    LOADR = 10,  // reg[arg1] = memory[reg[arg0]] (indirect, per-lane address)
+    STORER = 11  // memory[reg[arg0]] = reg[arg1] (indirect, per-lane address)
   } op_code_e;
 
   typedef struct packed {
     op_code_e op_code;
-    logic [7:0] arg0;
-    logic [7:0] arg1;
-    logic [7:0] arg2;
+    logic [31:0] arg0;
+    logic [31:0] arg1;
+    logic [31:0] arg2;
   } instruction_t;
 
 endpackage : isa_pkg
